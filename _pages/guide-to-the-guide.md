@@ -296,33 +296,38 @@ RailsフレームワークとRuby言語の両方は、オープンソースソ�
 `ideas_controller.rb`を見ると、これらのアクションと関連する振る舞い、および各アクションに対応するHTTPメソッドが確認できます。
 
 {% highlight rb %}
+# GET /ideas/1 or /ideas/1.json
 def show
-    @idea = Idea.find(params[:id])
-
-    respond_to do |format|
-      format.html # show.html.erb
-      format.json { render json: @idea }
-    end
-  end
-
-  # GET /ideas/new
-  # GET /ideas/new.json
+end
 {% endhighlight %}
 
 `show` - コントローラーのアクション
 
+`# GET /ideas/1 or /ideas/1.json` - このアクションがどのHTTPメソッドとパスに応答するかを伝えるためのコメント行です。
+
+`show`アクションは空に見えますが、裏側で2つのことが行われています。まず、コントローラーの先頭にある`before_action :set_idea, only: %i[ show edit update destroy ]`という行が、これらのアクションの前に`set_idea`メソッドを実行するようRailsに指示しています。このメソッドは、リクエストされたideaをデータベースから読み込み、`@idea`として使えるようにします。次にRailsは、リクエストされた形式に合うビューをレンダリングします。ブラウザがHTMLを要求した場合は`show.html.erb`ビューがレンダリングされます。JSONが要求された場合（`/ideas/1.json`パス）は代わりに`show.json.jbuilder`ビューがレンダリングされ、他のプログラムが読み取れるJSON形式でideaのデータが返されます。
+
+データを変更するアクション（`create`、`update`、`destroy`）はもう少し複雑に見えます。これらは`respond_to`ヘルパーメソッドを使っており、それに続く*ブロック*のコード（`do...end`構文で囲まれたコード）を実行して、リクエストの性質に応じてHTMLまたはJSONのレスポンスを選ぶようRailsに指示しています。
+
 {% highlight rb %}
-respond_to do |format|
-      format.html # show.html.erb
-      format.json { render json: @idea }
+# POST /ideas or /ideas.json
+def create
+  @idea = Idea.new(idea_params)
+
+  respond_to do |format|
+    if @idea.save
+      format.html { redirect_to @idea, notice: "Idea was successfully created." }
+      format.json { render :show, status: :created, location: @idea }
+    else
+      format.html { render :new, status: :unprocessable_content }
+      format.json { render json: @idea.errors, status: :unprocessable_content }
+    end
+  end
+end
 {% endhighlight %}
 
 （このコードを今の段階で明確に深掘りするのは難しいですが、Railsを使い続けていれば時間の経過とともに理解が深まるでしょう。）
 
-上記のshowアクションの定義では、Railsは`respond_to`ヘルパーメソッドを使って、それに続く*ブロック*のコード(`do...end`構文で囲まれたコード)を実行するよう指示しています。このコードには、リクエストの性質に応じて2つの異なるフォーマットオプションが含まれています。ブラウザがHTMLを要求した場合は、このコントローラーアクションに対応するビュー (`show.html.erb`) に含まれるHTMLコードがレンダリングされます。jsonが要求された場合は、ビューは考慮されず、限られた情報が提供されます。
-
-`GET` - この部分はどのHTTPメソッドが実行されているかを伝えるためのコメント行です。
-
 このように、URLリクエストはHTTPメソッドに変換され、Railsにビューを返すよう伝えるコントローラーのアクションに関連づけられます。
 
-`root :to => redirect('/ideas')`コードを`config.rb`に挿入すると、アプリケーションのデフォルトルートを[http://localhost:3000/ideas](http://localhost:3000/ideas) にするよう Rails に指示します （このアプリケーションはまだ開発中なので、ドメインとして Localhost が使用されていることに注意してください。アプリケーションをローンチした場合、このドメインは異なるものになります）。 このURLにはideasコントローラーの「index」アクションに対応したパス(`/ideas`)がデフォルトで含まれており、関連するビュー(`index.html.erb`)がレンダリングされます。`rm public/index.html`は、以前のアプリケーションのデフォルトルートである「Welcome Aboard」コードが含まれている`public/index.html`ファイルを削除(removeの略語 `rm`)します。
+`root to: redirect("/ideas")`コードを`config/routes.rb`に挿入すると、アプリケーションのデフォルトルートを[http://localhost:3000/ideas](http://localhost:3000/ideas) にするよう Rails に指示します （このアプリケーションはまだ開発中なので、ドメインとして Localhost が使用されていることに注意してください。アプリケーションをローンチした場合、このドメインは異なるものになります）。 このURLにはideasコントローラーの「index」アクションに対応したパス(`/ideas`)がデフォルトで含まれており、関連するビュー(`index.html.erb`)がレンダリングされます。
